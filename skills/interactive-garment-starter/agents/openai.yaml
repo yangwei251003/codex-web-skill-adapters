@@ -1,0 +1,6 @@
+interface:
+  display_name: "交互服装展示"
+  short_description: "Garment showcase with reversible turns and touch UI"
+  default_prompt: "使用 $interactive-garment-starter 在新项目中运行免费服装展示示例，再按我的素材定制。"
+policy:
+  allow_implicit_invocation: true
