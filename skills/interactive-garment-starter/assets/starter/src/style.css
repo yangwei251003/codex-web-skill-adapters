@@ -8,3 +8,5 @@
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.garment{will-change:auto}}
 main{max-width:1120px;padding-top:30px}.intro{align-items:center;justify-content:space-between;gap:16px}.intro .eyebrow{margin-bottom:0}.intro h1{font-size:36px;line-height:1.15}.rack{margin-top:20px}.rail{height:7px;background:linear-gradient(#555,#191919 45%,#3c3c3c 70%,#141414);border-top:1px solid #777;border-bottom:1px solid #111}.garment .wire{background:#5b5b5b}.detail-stage{background:#f4f4f4}.detail-note{display:none}.fixture-note{margin-top:18px}.site-header{padding-top:20px;padding-bottom:20px}
 @media(max-width:700px){.intro h1{font-size:30px}.intro-note{flex-basis:100%}.rack{margin-top:18px}.site-footer span:first-child{font-size:10px}}
+.preview-note{font-size:13px;color:var(--muted);margin-top:8px}
+.preview-note button{padding:8px;text-decoration:underline}

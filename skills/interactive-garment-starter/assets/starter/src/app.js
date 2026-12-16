@@ -11,6 +11,7 @@ const manifestUrl=item=>new URL('../public/'+item.motion,import.meta.url);
 const assetUrl=(item,file)=>new URL(file,manifestUrl(item));
 function updateInfo(index){
   selected=index;const item=catalog.items[index];
+  selectPreview(index);
   $('#selected-index').textContent=String(index+1).padStart(2,'0')+' / '+String(states.length).padStart(2,'0');
   $('#selected-name').textContent=item.name;$('#selected-type').textContent=[item.type,item.color].filter(Boolean).join(' · ');
   $('#previous').disabled=!ready||index===0;$('#next').disabled=!ready||index===states.length-1;
@@ -119,7 +120,9 @@ $('#previous').addEventListener('click',()=>browse(selected-1));$('#next').addEv
 $('#inspect').addEventListener('click',()=>openProduct(selected));
 function detailSide(back){
   const item=catalog.items[selected],s=states[selected];
-  $('#detail-image').src=back?new URL('../public/'+item.back,import.meta.url).href:assetUrl(item,s.manifest.front).href;
+  const detail=$('#detail-image');
+  detail.hidden=!back&&!s.manifest;
+  if(!detail.hidden)detail.src=back?new URL('../public/'+item.back,import.meta.url).href:assetUrl(item,s.manifest.front).href;
   $('#detail-image').alt=item.name+' — '+(back?'back':'front');
   $('#view-front').setAttribute('aria-pressed',String(!back));$('#view-back').setAttribute('aria-pressed',String(back));
 }
@@ -127,7 +130,7 @@ function openProduct(index){
   if(!ready)return;
   cancelIntent();activate(index);const item=catalog.items[index];
   $('#product-title').textContent=item.name;$('#product-type').textContent=item.type||'';$('#product-description').textContent=item.description||'';$('#product-color').textContent=item.color||'—';
-  $('#product-preview').textContent=item.previewLabel||(states[index].manifest.source?.kind==='original-procedural-illustration'?'Original illustration':'Prepared product frames');
+  $('#product-preview').textContent=item.previewLabel||(states[index].manifest?.source?.kind==='original-procedural-illustration'?'Original illustration':'Prepared product frames');
   $('#view-back').hidden=!item.back;$('#view-back').disabled=!item.back;
   const link=$('#product-link');link.hidden=!item.productUrl;if(item.productUrl)link.href=item.productUrl;
   detailSide(false);$('#product-dialog').showModal();
@@ -141,31 +144,78 @@ document.querySelectorAll('dialog').forEach(dialog=>{
 });
 addEventListener('resize',layout);mobile.addEventListener('change',layout);reduced.addEventListener('change',()=>activate(active));
 document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelIntent();stop();}else wake();});
+function previewStatus(index){
+  if(index!==selected)return;
+  const state=states[index];
+  $('#preview-status').textContent=state.failed?'Preview unavailable. You can still inspect this garment.':state.image?'':'Loading rotation…';
+  $('#preview-retry').hidden=!state.failed;
+}
+
+function selectPreview(index){
+  const state=states[index];
+  previewStatus(index);
+  if(!state.image&&!state.loading&&!state.failed)loadPreview(index,true);
+}
+
+$('#preview-retry').addEventListener('click',()=>{
+  states[selected].failed=false;
+  selectPreview(selected);
+});
+
+// Load the small profile for every item. Defer the rotation atlas until selection.
+async function loadPreview(index,withMotion){
+  const state=states[index],item=catalog.items[index];
+  state.loading=true;
+  try{
+    if(!state.manifest){
+      const res=await fetch(manifestUrl(item));
+      if(!res.ok)throw new Error('Motion manifest not found');
+      const manifest=validateManifest(await res.json());
+      state.manifest=manifest;
+      state.controller.frameCount=manifest.frameCount;
+      state.controller.render();
+      state.canvas.width=state.fallback.width=manifest.width;
+      state.canvas.height=state.fallback.height=manifest.height;
+      state.fallback.src=assetUrl(item,manifest.profile).href;
+      if(selected===index&&$('#product-dialog').open&&$('#view-front').getAttribute('aria-pressed')==='true')detailSide(false);
+    }
+    if(!withMotion&&index!==selected)return;
+    const image=new Image();
+    image.src=assetUrl(item,state.manifest.atlas).href;
+    await image.decode();
+    const {width,height,columns,frameCount}=state.manifest;
+    if(image.naturalWidth!==width*columns||image.naturalHeight!==height*Math.ceil(frameCount/columns)){
+      throw new Error('Atlas dimensions do not match manifest');
+    }
+    state.image=image;
+    paint(state,state.controller.frame);
+    state.button.classList.add('ready');
+  }catch(error){
+    state.failed=true;
+    console.warn('Preview unavailable:',item.id,error.message);
+  }finally{
+    state.loading=false;
+    previewStatus(index);
+  }
+}
+
 async function boot(){
   try{
     const response=await fetch(new URL('../config/catalog.json',import.meta.url));if(!response.ok)throw new Error('Catalog not found.');
     catalog=validateCatalog(await response.json());$('#site-title').firstChild.textContent=catalog.title||'Garment Showcase';
     for(const [i,item] of catalog.items.entries()){
-      const res=await fetch(manifestUrl(item));if(!res.ok)throw new Error('Motion manifest not found: '+item.id);
-      const manifest=validateManifest(await res.json());
       const button=document.createElement('button');button.className='garment';button.dataset.index=String(i);button.setAttribute('aria-label','Inspect '+item.name);button.disabled=true;
       const wire=document.createElement('span');wire.className='wire';wire.setAttribute('aria-hidden','true');
-      const fallback=document.createElement('img');fallback.src=assetUrl(item,manifest.profile).href;fallback.alt='';fallback.width=manifest.width;fallback.height=manifest.height;
-      const canvas=document.createElement('canvas');canvas.width=manifest.width;canvas.height=manifest.height;canvas.setAttribute('aria-hidden','true');
+      const fallback=document.createElement('img');fallback.alt='';
+      const canvas=document.createElement('canvas');canvas.setAttribute('aria-hidden','true');
       button.append(wire,fallback,canvas);holder.append(button);
-      const state={button,manifest,canvas,ctx:canvas.getContext('2d'),image:null,position:0,velocity:0,displayWidth:370};
-      state.controller=new GarmentController({frameCount:manifest.frameCount,durationMs:catalog.timing.turnMs,returnDurationMs:catalog.timing.returnMs,endpointWindow:catalog.timing.endpointWindow,onFrame:frame=>paint(state,frame)});
+      const state={button,fallback,manifest:null,loading:false,failed:false,canvas,ctx:canvas.getContext('2d'),image:null,position:0,velocity:0,displayWidth:370};
+      state.controller=new GarmentController({durationMs:catalog.timing.turnMs,returnDurationMs:catalog.timing.returnMs,endpointWindow:catalog.timing.endpointWindow,onFrame:frame=>paint(state,frame)});
       button.addEventListener('focus',()=>{if(button.matches(':focus-visible'))browse(i);});
       button.addEventListener('keydown',event=>{if(event.key==='ArrowRight'||event.key==='ArrowLeft'){event.preventDefault();const next=Math.max(0,Math.min(states.length-1,i+(event.key==='ArrowRight'?1:-1)));states[next].button.focus();browse(next);}});
       states.push(state);
     }
-    layout();let loaded=0;$('#load-counter').textContent=`0 / ${states.length}`;
-    await Promise.all(states.map(async(s,i)=>{
-      const image=new Image();image.src=assetUrl(catalog.items[i],s.manifest.atlas).href;await image.decode();
-      const {width,height,columns,frameCount}=s.manifest;
-      if(image.naturalWidth!==width*columns||image.naturalHeight!==height*Math.ceil(frameCount/columns))throw new Error('Atlas dimensions do not match manifest: '+catalog.items[i].id);
-      s.image=image;paint(s,0);s.button.classList.add('ready');$('#load-counter').textContent=`${++loaded} / ${states.length}`;
-    }));
+    states.forEach((_,index)=>loadPreview(index,index===selected));
     ready=true;states.forEach(s=>s.button.disabled=false);rack.setAttribute('aria-busy','false');$('#load-state').hidden=true;$('#inspect').disabled=false;updateInfo(selected);layout();
     document.documentElement.dataset.ready='true';
   }catch(error){$('#load-text').textContent='Could not load previews';$('#load-counter').textContent='Check asset paths';rack.setAttribute('aria-busy','false');console.error(error.message);}
