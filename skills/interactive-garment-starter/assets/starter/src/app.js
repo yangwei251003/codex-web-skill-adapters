@@ -216,8 +216,62 @@ async function boot(){
       states.push(state);
     }
     states.forEach((_,index)=>loadPreview(index,index===selected));
+    if(states.length>1)preparePair();
     ready=true;states.forEach(s=>s.button.disabled=false);rack.setAttribute('aria-busy','false');$('#load-state').hidden=true;$('#inspect').disabled=false;updateInfo(selected);layout();
     document.documentElement.dataset.ready='true';
   }catch(error){$('#load-text').textContent='Could not load previews';$('#load-counter').textContent='Check asset paths';rack.setAttribute('aria-busy','false');console.error(error.message);}
 }
 boot();
+
+function preparePair(){
+  const dialog=$('#pair'),slider=dialog.querySelector('input')
+  const [left,right]=dialog.querySelectorAll('select')
+  const canvases=dialog.querySelectorAll('canvas'),status=dialog.querySelector('output')
+  let generation=0
+  for(const select of [left,right]){
+    catalog.items.forEach((item,i)=>select.add(new Option(item.name,String(i))))
+    select.onchange=()=>{
+      if(left.value===right.value)(select===left?right:left).value=String((+select.value+1)%states.length)
+      refresh()
+    }
+  }
+  function draw(){
+    const progress=Number(slider.value)/100
+    for(const [side,pick] of [left,right].entries()){
+      const s=states[+pick.value],cv=canvases[side]
+      if(!s.image)return
+      const {width:w,height:h,columns,frameCount}=s.manifest
+      const frame=Math.round(progress*(frameCount-1))
+      cv.width=w;cv.height=h;cv.setAttribute('aria-label',catalog.items[+pick.value].name)
+      cv.getContext('2d').drawImage(s.image,(frame%columns)*w,Math.floor(frame/columns)*h,w,h,0,0,w,h)
+    }
+    status.textContent=slider.value+'%'
+  }
+  async function refresh(){
+    const request=++generation
+    slider.disabled=true
+    status.textContent='Loading both turns…'
+    for(const cv of canvases)cv.width=1
+    const ids=[+left.value,+right.value]
+    await Promise.all(ids.map(async i=>{
+      while(states[i].loading)await new Promise(r=>setTimeout(r,40))
+      if(!states[i].image&&generation===request)await loadPreview(i,true)
+    }))
+    if(request!==generation)return
+    if(ids.some(i=>!states[i].image)){
+      status.textContent='Turn unavailable. Close and reopen to retry.'
+      return
+    }
+    slider.disabled=false;draw()
+  }
+  slider.oninput=draw
+  $('#swap-side').onclick=()=>{[left.value,right.value]=[right.value,left.value];refresh()}
+  $('#pair-open').disabled=false
+  $('#pair-open').onclick=()=>{
+    left.value=String(selected)
+    right.value=String((selected+1)%states.length)
+    dialog.showModal();refresh()
+  }
+  dialog.onclose=()=>generation++
+  dialog.querySelector('[data-close]').onclick=()=>dialog.close()
+}

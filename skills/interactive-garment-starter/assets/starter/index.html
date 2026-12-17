@@ -14,7 +14,7 @@
   <header class="site-header">
     <a class="wordmark" href="#showcase" id="site-title">Amir Mušić<span aria-hidden="true">↗</span></a>
     <span class="edition">Garment studies / 01</span>
-    <button class="text-button" id="about-open">How it works <span aria-hidden="true">↗</span></button>
+    <div><button class="text-button" id="pair-open" disabled>Compare</button>　<button class="text-button" id="about-open">How it works <span aria-hidden="true">↗</span></button></div>
   </header>
   <main id="showcase">
     <div class="intro">
@@ -43,5 +43,20 @@
     <div class="product-layout"><div class="detail-stage"><img id="detail-image" alt="" width="384" height="448"></div><div class="product-copy"><p class="eyebrow" id="product-type"></p><h2 id="product-title"></h2><p id="product-description"></p><dl><div><dt>Color</dt><dd id="product-color"></dd></div><div><dt>Preview</dt><dd id="product-preview">Generated garment concept</dd></div></dl><div class="view-tabs" role="group" aria-label="Product side"><button id="view-front" aria-pressed="true">Front</button><button id="view-back" aria-pressed="false">Back</button></div><a id="product-link" hidden target="_blank" rel="noopener">View this product ↗</a><p class="detail-note">The rail rotates on hover. This detail view uses static front and back images; it does not simulate an unseen product side.</p></div></div>
   </dialog>
   <dialog id="about-dialog" aria-labelledby="about-title"><div class="dialog-header"><span class="eyebrow">The workflow</span><button class="close-button" data-close="about-dialog" aria-label="Close explanation">Close ×</button></div><div class="about-copy"><h2 id="about-title">From original artwork<br>to a working storefront</h2><p>Two prints supplied by Amir became photographic garment concepts. Exact source graphics were composited onto generated cotton bases, then front and strict-profile anchors guided the video turns.</p><p>The white shirt uses LTX-2.5 Pro. The pink shirt uses Kling 3.0 through Pika. Selected footage was keyed, registered at its wooden apex and packed into transparent frame atlases.</p><p>Hover starts a short turn. Leaving reverses it from its current frame. The wire stays fixed, while neighboring garments slide aside at full opacity. On touch screens, swipe the rail and tap to inspect.</p><a href="README.md" target="_blank" rel="noopener">Open the quick start ↗</a></div></dialog>
-</body>
+<dialog id="pair" aria-labelledby="pair-title">
+<div class="dialog-header"><h2 id="pair-title">Print comparison</h2><button data-close="pair" class="close-button">Close ×</button></div>
+<div class="duo"><div><select aria-label="Left garment"></select><canvas></canvas></div><div><select aria-label="Right garment"></select><canvas></canvas></div></div>
+<label>Profile → front <input type="range" min="0" max="100" value="100" aria-label="Turn both garments"></label>
+<button id="swap-side" class="text-button">Swap sides ↔</button> <output role="status"></output>
+<p>Both turns share the same progress. The recorded camera angles may differ slightly.</p>
+</dialog>
+<style>
+#pair{width:min(94vw,860px);max-height:92dvh;overflow:auto;padding:clamp(14px,3vw,32px)}
+#pair .duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0}
+#pair canvas{display:block;width:100%;height:auto;background:#efece6}
+#pair select,#pair input{width:100%;font:inherit;padding:8px 0}
+#pair input{accent-color:#694038}
+#pair output,#pair p{font:14px/1.6 system-ui}
+#pair h2{font-size:clamp(18px,3vw,28px)}
+</style></body>
 </html>
